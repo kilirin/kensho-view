@@ -14,7 +14,7 @@ nav{display:flex}nav button{flex:1;min-height:46px;border:0;background:none;colo
 .c{padding:12px 16px;border-bottom:1px solid var(--ln)}.s{color:var(--mut);font-size:13px}
 .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;margin-right:4px;background:var(--chip)}
 .acc{background:#2a6;color:#fff}.st{background:#ffd84a;color:#101418}
-#cfg{padding:16px}#cfg input{width:100%;margin:6px 0;padding:10px;font-size:16px}button.b{padding:8px 14px;font-size:15px}
+table{border-collapse:collapse;font-size:13px;width:max-content;min-width:100%}th,td{border:1px solid var(--ln);padding:3px 6px;vertical-align:top;text-align:left}th{position:sticky;top:0;background:var(--chip);white-space:nowrap}td{max-width:16em;overflow-wrap:anywhere}td.n{white-space:nowrap}tr.dup td{background:light-dark(#ffe1e1,#4a1f1f)}.wrap{overflow:auto;max-height:calc(100vh - 170px)}.sum{padding:4px 12px}#cfg{padding:16px}#cfg input{width:100%;margin:6px 0;padding:10px;font-size:16px}button.b{padding:8px 14px;font-size:15px}
 </style></head><body>
 <header><h1>台帳</h1><span><button class="b" id="re">更新</button> <button class="b" id="rs">設定</button></span></header>
 <div id="cfg" hidden><p>この端末で最初の1回だけ、SupabaseのURLと公開キー(sb_publishable)を入れてください。この端末にだけ保存されます。</p>
@@ -49,12 +49,15 @@ const draw=()=>{
  const today=new Date().toLocaleDateString('sv');const by={};
  D.filter(x=>DONE.includes(x.status)&&x.account).forEach(x=>{const a=by[x.account]??={all:0,today:0};a.all++;if((x.applied_at||'').startsWith(today))a.today++});
  sum.innerHTML=Object.entries(by).map(([a,v])=>`<div><b>${e(a)}</b>　送った ${v.all}・今日 ${v.today}</div>`).join('');
- list.innerHTML=`<div class="c s">${rows.length} 件</div>`+rows.map(x=>`<div class="c">
- ${x.account?`<span class="tag acc">${e(x.account)}</span>`:''}<span class="tag">${e(cat(x))}</span>${st.tab=='応募記録'||st.tab=='その他'?`<span class="tag st">${e(x.status)}</span>`:''}
- <div><b>${e(x.title)}</b></div><div class="s">${e(x.organizer)}・締切 ${e(x.deadline||'不明')}${x.applied_at?'・応募 '+e(x.applied_at.slice(0,16).replace('T',' ')):''}</div>
- <div>${e(x.prize)}</div>${x.result?`<div class="s">${e(x.result)}</div>`:''}${/^https?:/.test(x.url||'')?`<a href="${e(x.url)}" target="_blank" rel="noopener">応募ページを開く</a>`:''}</div>`).join('');
+ const nu=v=>(v||'').replace(/[?#].*/,'').replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'');
+ const sent={};D.filter(x=>DONE.includes(x.status)&&x.account).forEach(x=>{for(const key of [nu(x.url),x.title]){if(key)(sent[key]??=[]).push(x.account)}});
+ const sentTo=x=>[...new Set([...(sent[nu(x.url)]||[]),...(sent[x.title]||[])])];
+ const dup=x=>DONE.includes(x.status)&&x.account&&(sent[nu(x.url)]||[]).filter(a=>a==x.account).length>1&&!/まとめ|list|category|cat\//.test(x.url||'');
+ const C=[['ID',x=>x.extra?.ID||x.extra?.source_id||''],['状態',x=>x.status],['アカウント',x=>x.account||''],['送信済',x=>sentTo(x).join(' ')],['種類',cat],['締切',x=>(x.deadline||'').slice(0,10)],['懸賞名',x=>x.title],['主催',x=>x.organizer],['賞品',x=>x.prize],['応募条件',x=>x.conditions],['判定・理由／結果',x=>x.result],['優先',x=>x.extra?.優先度||''],['応募日時',x=>(x.applied_at||'').slice(0,16).replace('T',' ')]];
+ list.innerHTML=`<div class="sum s">${rows.length} 件　赤い行＝同じアカウントで同じ懸賞に2回以上（二重送信の疑い）</div><div class="wrap"><table><thead><tr>${C.map(c=>`<th>${c[0]}</th>`).join('')}<th>URL</th></tr></thead><tbody>`+
+ rows.map(x=>`<tr class="${dup(x)?'dup':''}">${C.map((c,i)=>`<td class="${[0,1,2,4,5,11,12].includes(i)?'n':''}">${e(c[1](x))}</td>`).join('')}<td>${/^https?:/.test(x.url||'')?`<a href="${e(x.url)}" target="_blank" rel="noopener">開く</a>`:''}</td></tr>`).join('')+'</tbody></table></div>';
 };
-const load=async()=>{list.textContent='読み込み中…';try{let out=[],s=0;for(;;){const r=await fetch(`${U}/rest/v1/campaigns?select=account,title,organizer,prize,deadline,url,type,status,result,applied_at,extra&order=deadline.asc.nullslast`,{headers:{apikey:K,Authorization:'Bearer '+K,Range:`${s}-${s+999}`}});
+const load=async()=>{list.textContent='読み込み中…';try{let out=[],s=0;for(;;){const r=await fetch(`${U}/rest/v1/campaigns?select=account,title,organizer,prize,deadline,url,type,conditions,status,result,applied_at,extra&order=deadline.asc.nullslast`,{headers:{apikey:K,Authorization:'Bearer '+K,Range:`${s}-${s+999}`}});
  if(!r.ok)throw r.status+' 読み先:'+U;const p=await r.json();out=out.concat(p);if(p.length<1000)break;s+=1000}
  D=out;D.forEach(x=>{if(typeof x.extra=='string')try{x.extra=JSON.parse(x.extra)}catch{x.extra={}}});
  D.sort((a,b)=>(b.applied_at||'').localeCompare(a.applied_at||''));
