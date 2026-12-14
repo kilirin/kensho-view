@@ -53,7 +53,7 @@ const draw=()=>{
  const sent={};D.filter(x=>DONE.includes(x.status)&&x.account).forEach(x=>{for(const key of [nu(x.url),x.title]){if(key)(sent[key]??=[]).push(x.account)}});
  const sentTo=x=>[...new Set([...(sent[nu(x.url)]||[]),...(sent[x.title]||[])])];
  const dup=x=>DONE.includes(x.status)&&x.account&&(sent[nu(x.url)]||[]).filter(a=>a==x.account).length>1&&!/まとめ|list|category|cat\//.test(x.url||'');
- const C=[['ID',x=>x.extra?.ID||x.extra?.source_id||''],['状態',x=>x.status],['アカウント',x=>x.account||''],['送信済',x=>sentTo(x).join(' ')],['種類',cat],['締切',x=>(x.deadline||'').slice(0,10)],['懸賞名',x=>x.title],['主催',x=>x.organizer],['賞品',x=>x.prize],['応募条件',x=>x.conditions],['判定・理由／結果',x=>x.result],['優先',x=>x.extra?.優先度||''],['応募日時',x=>(x.applied_at||'').slice(0,16).replace('T',' ')]];
+ const C=[['ID',x=>x.extra?.ID||x.extra?.source_id||''],['状態',x=>x.status],['アカウント',x=>x.account||''],['送信済',x=>sentTo(x).join(' ')],['種類',cat],['締切',x=>(x.deadline||'').slice(0,10)],['懸賞名',x=>x.title],['主催',x=>x.organizer],['賞品',x=>x.prize],['応募条件',x=>x.conditions],['理由・結果',x=>(x.result||'').replace(/^規約:応募可\s*/,'')],['優先',x=>x.extra?.優先度||''],['応募日時',x=>(x.applied_at||'').slice(0,16).replace('T',' ')]];
  list.innerHTML=`<div class="sum s">${rows.length} 件　赤い行＝同じアカウントで同じ懸賞に2回以上（二重送信の疑い）</div><div class="wrap"><table><thead><tr>${C.map(c=>`<th>${c[0]}</th>`).join('')}<th>URL</th></tr></thead><tbody>`+
  rows.map(x=>`<tr class="${dup(x)?'dup':''}">${C.map((c,i)=>`<td class="${[0,1,2,4,5,11,12].includes(i)?'n':''}">${e(c[1](x))}</td>`).join('')}<td>${/^https?:/.test(x.url||'')?`<a href="${e(x.url)}" target="_blank" rel="noopener">開く</a>`:''}</td></tr>`).join('')+'</tbody></table></div>';
 };
