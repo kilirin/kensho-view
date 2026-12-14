@@ -16,7 +16,7 @@ nav{display:flex}nav button{flex:1;min-height:46px;border:0;background:none;colo
 .acc{background:#2a6;color:#fff}.st{background:#ffd84a;color:#101418}
 table{border-collapse:collapse;font-size:13px;width:max-content;min-width:100%}th,td{border:1px solid var(--ln);padding:3px 6px;vertical-align:top;text-align:left}th{position:sticky;top:0;background:var(--chip);white-space:nowrap}td{max-width:14em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}td.n{max-width:9em;text-align:center}tbody tr:nth-child(even) td{background:#f6f8fa}tbody tr.d1 td{background:#ffe1e1}tbody tr.d3 td{background:#fff4cc}a.go{display:inline-block;padding:4px 10px;background:#2a6;color:#fff;border-radius:6px;text-decoration:none;white-space:nowrap}@media(max-width:700px){.m{display:none}td{max-width:10em}}tr:hover td{background:var(--chip)}tr.open td{white-space:normal;overflow-wrap:anywhere}tr.dup td{background:light-dark(#ffe1e1,#4a1f1f)}.wrap{overflow:auto;max-height:calc(100vh - 170px)}.sum{padding:4px 12px}#cfg{padding:16px}#cfg input{width:100%;margin:6px 0;padding:10px;font-size:16px}button.b{padding:8px 14px;font-size:15px}
 </style></head><body>
-<header><h1>台帳 <small style="font-size:12px">v5</small></h1><span><button class="b" id="re">更新</button> <button class="b" id="rs">設定</button></span></header>
+<header><h1>台帳 <small style="font-size:12px">v6</small></h1><span><button class="b" id="re">更新</button> <button class="b" id="rs">設定</button></span></header>
 <div id="cfg" hidden><p>この端末で最初の1回だけ、SupabaseのURLと公開キー(sb_publishable)を入れてください。この端末にだけ保存されます。</p>
 <input id="u" placeholder="https://xxxx.supabase.co"><input id="k" placeholder="sb_publishable_..."><button class="b" id="sv">保存</button></div>
 <div class="top"><nav id="tabs"></nav><div class="f" id="fa"></div><div class="f" id="ft"></div></div>
@@ -28,7 +28,7 @@ const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const DONE=['応募済','応募途中'];
 const cat=x=>{const t=(x.type||'')+' '+(x.url||'');return /insta/i.test(t)?'Instagram':/x\.com|twitter|^X/i.test(t)?'X':/line/i.test(t)?'LINE':'Web'};
 const nu=v=>(v||'').replace(/[?#].*/,'').replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'');
-let G=[],ACC=[],st={tab:'送るもの',cat:'全部',acc:'全部'};const SIDE=g=>g.base.extra?.side||'こちら側';
+let G=[],ACC=[],st={tab:'送るもの',cat:'全部',acc:'全部'};const PETA=['ぺたまる','みう'];const SIDE=g=>g.base.extra?.side||'こちら側';
 sv.onclick=()=>{localStorage.sbU=fix(u.value);localStorage.sbK=k.value.trim();location.reload()};
 rs.onclick=()=>{cfg.hidden=false};re.onclick=()=>load();
 list.onclick=ev=>{const r=ev.target.closest('tr');if(r&&!ev.target.closest('a'))r.classList.toggle('open')};
@@ -45,7 +45,8 @@ const won=g=>Object.values(g.acc).some(a=>/当選/.test(a.r||'')&&!/落選/.test
 const sent=g=>Object.values(g.acc).some(a=>DONE.includes(a.s));
 const dead=g=>g.st.has('期限切れ')||g.st.has('除外')||(g.base.deadline&&g.base.deadline.slice(0,10)<new Date().toLocaleDateString('sv'));
 const lost=g=>Object.values(g.acc).some(a=>/落選/.test(a.r||''));
-const TABS={'送るもの':g=>!sent(g)&&!dead(g),'結果待ち':g=>sent(g)&&!won(g)&&!lost(g),'当選':won,'送った全部':sent,'落選・終わり':g=>lost(g)||(!sent(g)&&dead(g))};
+const sentBy=(g,a)=>g.acc[a]&&DONE.includes(g.acc[a].s);const ACCS=()=>ACC.includes(st.acc)?[st.acc]:st.acc=='こちら側'?ACC.filter(a=>!PETA.includes(a)):st.acc=='みーちゃん側'?ACC.filter(a=>PETA.includes(a)):ACC;
+const TABS={'送るもの':g=>!dead(g)&&ACCS().some(a=>!sentBy(g,a)),'結果待ち':g=>sent(g)&&!won(g)&&!lost(g),'当選':won,'送った全部':sent,'落選・終わり':g=>lost(g)||(!sent(g)&&dead(g))};
 const draw=()=>{
  tabs.innerHTML=Object.keys(TABS).map(t=>`<button data-t="${t}" class="${st.tab==t?'on':''}">${t} ${G.filter(TABS[t]).length}</button>`).join('');
  tabs.onclick=ev=>{const b=ev.target.closest('button');if(b){st.tab=b.dataset.t;draw()}};
@@ -53,12 +54,12 @@ const draw=()=>{
  ft.onclick=ev=>{const b=ev.target.closest('button');if(b){st.cat=b.dataset.v;draw()}};
  fa.innerHTML='<b>アカウント</b>'+['全部','こちら側','みーちゃん側',...ACC].map(v=>`<button data-v="${e(v)}" class="${st.acc==v?'on':''}">${e(v)}</button>`).join('');
  fa.onclick=ev=>{const b=ev.target.closest('button');if(b){st.acc=b.dataset.v;draw()}};
- const rows=G.filter(TABS[st.tab]).filter(g=>st.cat=='全部'||cat(g.base)==st.cat).filter(g=>st.acc=='全部'||SIDE(g)==st.acc||g.acc[st.acc]);
+ const rows=G.filter(TABS[st.tab]).filter(g=>st.cat=='全部'||cat(g.base)==st.cat).filter(g=>st.tab=='送るもの'||st.acc=='全部'||SIDE(g)==st.acc||g.acc[st.acc]);
  const today=new Date().toLocaleDateString('sv').slice(5).replace('-','/');
  sum.innerHTML='<b>送った数</b> '+ACC.map(a=>{const v=G.filter(g=>g.acc[a]&&DONE.includes(g.acc[a].s));return `<span>${e(a)} ${v.length}（今日 ${v.filter(g=>g.acc[a].t==today).length}）</span>`}).join('　');
  const C=[['種類',g=>cat(g.base),'n m'],['締切',g=>{const d=(g.base.deadline||'').slice(0,10);if(!d)return'';const n=Math.round((new Date(d)-new Date(new Date().toLocaleDateString('sv')))/864e5);return d.slice(5).replace('-','/')+(n>=0?` (あと${n}日)`:'')},'n'],['懸賞名',g=>g.base.title],['主催',g=>g.base.organizer,'m'],['賞品',g=>g.base.prize],['応募条件',g=>g.base.conditions],['メモ',g=>[...new Set(g.res)].join(' ／ '),'m']];
  list.innerHTML=`<div class="wrap"><table><thead><tr>${C.map(c=>`<th class="${c[2]||''}">${c[0]}</th>`).join('')}${ACC.map(a=>`<th>${e(a)}</th>`).join('')}<th></th></tr></thead><tbody>`+
- rows.map(g=>{const d=(g.base.deadline||'').slice(0,10),n=d?Math.round((new Date(d)-new Date(new Date().toLocaleDateString('sv')))/864e5):99;return `<tr class="${n<=1?'d1':n<=3?'d3':''}">${C.map(c=>`<td class="${c[2]||''}" title="${e(c[1](g))}">${e(c[1](g))}</td>`).join('')}${ACC.map(a=>{const v=g.acc[a];return `<td class="n" title="${e(v?.r||'')}">${v?(DONE.includes(v.s)?'✓ '+e(v.t):e(v.s)):''}</td>`}).join('')}<td>${/^https?:/.test(g.base.url||'')?`<a class="go" href="${e(g.base.url)}" target="_blank" rel="noopener">応募先を開く</a>`:''}</td></tr>`}).join('')+'</tbody></table></div>'+(rows.length?'':'<div class="c s">ありません</div>');
+ rows.map(g=>{const d=(g.base.deadline||'').slice(0,10),n=d?Math.round((new Date(d)-new Date(new Date().toLocaleDateString('sv')))/864e5):99;return `<tr class="${n<=1?'d1':n<=3?'d3':''}">${C.map(c=>`<td class="${c[2]||''}" title="${e(c[1](g))}">${e(c[1](g))}</td>`).join('')}${ACC.map(a=>{const v=g.acc[a];return `<td class="n" title="${e(v?.r||'')}">${v?(DONE.includes(v.s)?'✓ '+e(v.t):e(v.s)):(st.tab=='送るもの'&&ACCS().includes(a)?'<span style="color:#c00">まだ</span>':'')}</td>`}).join('')}<td>${/^https?:/.test(g.base.url||'')?`<a class="go" href="${e(g.base.url)}" target="_blank" rel="noopener">応募先を開く</a>`:''}</td></tr>`}).join('')+'</tbody></table></div>'+(rows.length?'':'<div class="c s">ありません</div>');
 };
 const load=async()=>{list.textContent='読み込み中…';try{let out=[],s=0;for(;;){const r=await fetch(`${U}/rest/v1/campaigns?select=account,title,organizer,prize,deadline,url,type,conditions,status,result,applied_at,extra&order=deadline.asc.nullslast`,{headers:{apikey:K,Authorization:'Bearer '+K,Range:`${s}-${s+999}`}});
  if(!r.ok)throw r.status+' 読み先:'+U;const p=await r.json();out=out.concat(p);if(p.length<1000)break;s+=1000}
