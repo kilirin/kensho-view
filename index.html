@@ -2,30 +2,62 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>台帳</title><meta name="robots" content="noindex">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef);--mut:light-dark(#555,#aab);--ln:light-dark(#e5e5e5,#2a3038)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef);--mut:light-dark(#555,#aab);--ln:light-dark(#e5e5e5,#2a3038);--chip:light-dark(#f1f1f1,#222a33)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-header{background:#ffd84a;color:#101418;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}h1{margin:0;font-size:22px}
-nav{display:flex;position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--ln)}
-nav button{flex:1;min-height:48px;border:0;background:none;color:var(--ink);font-size:14px}nav button.on{border-bottom:3px solid #e0b800;font-weight:700}
+header{background:#ffd84a;color:#101418;padding:10px 16px;display:flex;justify-content:space-between;align-items:center}h1{margin:0;font-size:22px}
+.top{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--ln);z-index:1}
+nav{display:flex}nav button{flex:1;min-height:46px;border:0;background:none;color:var(--ink);font-size:14px}nav button.on{border-bottom:3px solid #e0b800;font-weight:700}
+.f{display:flex;gap:6px;overflow-x:auto;padding:6px 12px}.f b{font-size:12px;color:var(--mut);align-self:center;flex:none}
+.f button{flex:none;min-height:34px;padding:0 12px;border:1px solid var(--ln);border-radius:17px;background:var(--chip);color:var(--ink);font-size:14px}
+.f button.on{background:#101418;color:#fff;border-color:#101418}
+.sum{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px}.sum div{background:var(--chip);border-radius:8px;padding:6px 10px;font-size:14px}
 .c{padding:12px 16px;border-bottom:1px solid var(--ln)}.s{color:var(--mut);font-size:13px}
-#cfg{padding:16px}#cfg input{width:100%;margin:6px 0;padding:10px;font-size:16px}button.b{padding:10px 16px;font-size:16px}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;margin-right:4px;background:var(--chip)}
+.acc{background:#2a6;color:#fff}.st{background:#ffd84a;color:#101418}
+#cfg{padding:16px}#cfg input{width:100%;margin:6px 0;padding:10px;font-size:16px}button.b{padding:8px 14px;font-size:15px}
 </style></head><body>
 <header><h1>台帳</h1><span><button class="b" id="re">更新</button> <button class="b" id="rs">設定</button></span></header>
 <div id="cfg" hidden><p>この端末で最初の1回だけ、SupabaseのURLと公開キー(sb_publishable)を入れてください。この端末にだけ保存されます。</p>
 <input id="u" placeholder="https://xxxx.supabase.co"><input id="k" placeholder="sb_publishable_..."><button class="b" id="sv">保存</button></div>
-<nav id="tabs"></nav><main id="list"></main>
+<div class="top"><nav id="tabs"></nav><div class="f" id="fa"></div><div class="f" id="ft"></div></div>
+<div class="sum" id="sum"></div><main id="list">読み込み中…</main>
 <script>{
-const T={'今日送るもの':'status=eq.候補&order=deadline.asc.nullslast&limit=100',
-'結果待ち':'status=eq.応募済&order=applied_at.desc','応募記録':'status=in.(応募済,要確認,失敗)&order=applied_at.desc.nullslast&limit=500',
-'当選':'result=ilike.*当選*&order=applied_at.desc'};
-const fix=v=>{v=(v||'').trim();if(!v)return'';const m=v.match(/project\/([a-z0-9]+)/)||v.match(/^([a-z0-9]{20})$/);try{return m?`https://${m[1]}.supabase.co`:new URL(v.startsWith('http')?v:'https://'+v).origin}catch{return''}};const U=fix(localStorage.sbU),K=(localStorage.sbK||'').trim();let cur='今日送るもの';
+const fix=v=>{v=(v||'').trim();if(!v)return'';const m=v.match(/project\/([a-z0-9]+)/)||v.match(/^([a-z0-9]{20})$/);try{return m?`https://${m[1]}.supabase.co`:new URL(v.startsWith('http')?v:'https://'+v).origin}catch{return''}};
+const U=fix(localStorage.sbU),K=(localStorage.sbK||'').trim();
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DONE=['応募済','応募途中'];
+const TABS={
+ '送るもの':x=>x.status=='候補',
+ '結果待ち':x=>DONE.includes(x.status)&&!/当選|落選/.test(x.result||''),
+ '応募記録':x=>DONE.includes(x.status)||['要確認','失敗'].includes(x.status),
+ '当選':x=>/当選/.test(x.result||'')&&!/落選/.test(x.result||''),
+ 'その他':x=>['期限切れ','除外'].includes(x.status)};
+const side=x=>x.extra?.side||'こちら側';
+const cat=x=>{const t=(x.type||'')+' '+(x.url||'');return /insta/i.test(t)?'Instagram':/x\.com|twitter|^X/i.test(t)?'X':/line/i.test(t)?'LINE':t.trim()?'Web・その他':'不明'};
+let D=[],st={tab:'送るもの',acc:'全部',cat:'全部'};
 sv.onclick=()=>{localStorage.sbU=fix(u.value);localStorage.sbK=k.value.trim();location.reload()};
-const show=async t=>{cur=t;[...tabs.children].forEach(b=>b.className=b.dataset.t==t?'on':'');list.textContent='読み込み中…';
- try{const r=await fetch(`${U}/rest/v1/campaigns?select=account,title,organizer,prize,deadline,url,type,result,applied_at&${T[t]}`,{headers:{apikey:K,Authorization:'Bearer '+K}});
- if(!r.ok)throw r.status+' 読み先:'+U+(r.status==404?' URLが違うかも。右上の設定で入れ直してください':'');let d=await r.json();if(t=='結果待ち')d=d.filter(x=>!/当選|落選/.test(x.result||''));
- list.innerHTML=`<div class="c s">${d.length} 件</div>`+d.map(x=>`<div class="c"><b>${e(x.title)}</b><div class="s">${x.account?e(x.account)+"・":""}${e(x.type)}・${e(x.organizer)}・締切 ${e(x.deadline||'不明')}</div><div>${e(x.prize)}</div>${x.result?`<div class="s">${e(x.result)}</div>`:''}${/^https?:/.test(x.url||'')?`<a href="${e(x.url)}" target="_blank" rel="noopener">応募ページを開く</a>`:''}</div>`).join('')}
- catch(err){list.innerHTML='<div class="c">読めませんでした('+e(err)+')</div>'}};
-re.onclick=()=>show(cur);rs.onclick=()=>{cfg.hidden=false};
-if(!U||!K)cfg.hidden=false;else{tabs.innerHTML=Object.keys(T).map(t=>`<button data-t="${t}">${t}</button>`).join('');tabs.onclick=ev=>{const b=ev.target.closest('button');if(b)show(b.dataset.t)};show(cur)}
+rs.onclick=()=>{cfg.hidden=false};re.onclick=()=>load();
+const chips=(el,label,key,vals)=>{el.innerHTML=`<b>${label}</b>`+vals.map(v=>`<button data-v="${e(v)}" class="${st[key]==v?'on':''}">${e(v)}</button>`).join('');el.onclick=ev=>{const b=ev.target.closest('button');if(b){st[key]=b.dataset.v;draw()}}};
+const draw=()=>{
+ tabs.innerHTML=Object.keys(TABS).map(t=>`<button data-t="${t}" class="${st.tab==t?'on':''}">${t} ${D.filter(TABS[t]).length}</button>`).join('');
+ const inTab=D.filter(TABS[st.tab]);
+ const accs=['全部','こちら側','みーちゃん側',...new Set(D.map(x=>x.account).filter(Boolean))];
+ chips(fa,'アカウント','acc',accs);chips(ft,'種類','cat',['全部',...new Set(D.map(cat))]);
+ const okA=x=>st.acc=='全部'||side(x)==st.acc||x.account==st.acc,okC=x=>st.cat=='全部'||cat(x)==st.cat;
+ const rows=inTab.filter(x=>okA(x)&&okC(x));
+ // アカウント別の件数（送った数・今日送った数）
+ const today=new Date().toLocaleDateString('sv');const by={};
+ D.filter(x=>DONE.includes(x.status)&&x.account).forEach(x=>{const a=by[x.account]??={all:0,today:0};a.all++;if((x.applied_at||'').startsWith(today))a.today++});
+ sum.innerHTML=Object.entries(by).map(([a,v])=>`<div><b>${e(a)}</b>　送った ${v.all}・今日 ${v.today}</div>`).join('');
+ list.innerHTML=`<div class="c s">${rows.length} 件</div>`+rows.map(x=>`<div class="c">
+ ${x.account?`<span class="tag acc">${e(x.account)}</span>`:''}<span class="tag">${e(cat(x))}</span>${st.tab=='応募記録'||st.tab=='その他'?`<span class="tag st">${e(x.status)}</span>`:''}
+ <div><b>${e(x.title)}</b></div><div class="s">${e(x.organizer)}・締切 ${e(x.deadline||'不明')}${x.applied_at?'・応募 '+e(x.applied_at.slice(0,16).replace('T',' ')):''}</div>
+ <div>${e(x.prize)}</div>${x.result?`<div class="s">${e(x.result)}</div>`:''}${/^https?:/.test(x.url||'')?`<a href="${e(x.url)}" target="_blank" rel="noopener">応募ページを開く</a>`:''}</div>`).join('');
+};
+const load=async()=>{list.textContent='読み込み中…';try{let out=[],s=0;for(;;){const r=await fetch(`${U}/rest/v1/campaigns?select=account,title,organizer,prize,deadline,url,type,status,result,applied_at,extra&order=deadline.asc.nullslast`,{headers:{apikey:K,Authorization:'Bearer '+K,Range:`${s}-${s+999}`}});
+ if(!r.ok)throw r.status+' 読み先:'+U;const p=await r.json();out=out.concat(p);if(p.length<1000)break;s+=1000}
+ D=out;D.forEach(x=>{if(typeof x.extra=='string')try{x.extra=JSON.parse(x.extra)}catch{x.extra={}}});
+ D.sort((a,b)=>(b.applied_at||'').localeCompare(a.applied_at||''));
+ draw()}catch(err){list.innerHTML='<div class="c">読めませんでした('+e(err)+')</div>'}};
+if(!U||!K){cfg.hidden=false;list.textContent=''}else load();
 }</script></body></html>
