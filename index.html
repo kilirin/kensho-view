@@ -22,9 +22,9 @@ const fix=v=>{v=(v||'').trim();if(!v)return'';const m=v.match(/project\/([a-z0-9
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 sv.onclick=()=>{localStorage.sbU=fix(u.value);localStorage.sbK=k.value.trim();location.reload()};
 const show=async t=>{cur=t;[...tabs.children].forEach(b=>b.className=b.dataset.t==t?'on':'');list.textContent='読み込み中…';
- try{const r=await fetch(`${U}/rest/v1/campaigns?select=title,organizer,prize,deadline,url,type,result,applied_at&${T[t]}`,{headers:{apikey:K,Authorization:'Bearer '+K}});
+ try{const r=await fetch(`${U}/rest/v1/campaigns?select=account,title,organizer,prize,deadline,url,type,result,applied_at&${T[t]}`,{headers:{apikey:K,Authorization:'Bearer '+K}});
  if(!r.ok)throw r.status+' 読み先:'+U+(r.status==404?' URLが違うかも。右上の設定で入れ直してください':'');let d=await r.json();if(t=='結果待ち')d=d.filter(x=>!/当選|落選/.test(x.result||''));
- list.innerHTML=`<div class="c s">${d.length} 件</div>`+d.map(x=>`<div class="c"><b>${e(x.title)}</b><div class="s">${e(x.type)}・${e(x.organizer)}・締切 ${e(x.deadline||'不明')}</div><div>${e(x.prize)}</div>${x.result?`<div class="s">${e(x.result)}</div>`:''}${/^https?:/.test(x.url||'')?`<a href="${e(x.url)}" target="_blank" rel="noopener">応募ページを開く</a>`:''}</div>`).join('')}
+ list.innerHTML=`<div class="c s">${d.length} 件</div>`+d.map(x=>`<div class="c"><b>${e(x.title)}</b><div class="s">${x.account?e(x.account)+"・":""}${e(x.type)}・${e(x.organizer)}・締切 ${e(x.deadline||'不明')}</div><div>${e(x.prize)}</div>${x.result?`<div class="s">${e(x.result)}</div>`:''}${/^https?:/.test(x.url||'')?`<a href="${e(x.url)}" target="_blank" rel="noopener">応募ページを開く</a>`:''}</div>`).join('')}
  catch(err){list.innerHTML='<div class="c">読めませんでした('+e(err)+')</div>'}};
 re.onclick=()=>show(cur);rs.onclick=()=>{cfg.hidden=false};
 if(!U||!K)cfg.hidden=false;else{tabs.innerHTML=Object.keys(T).map(t=>`<button data-t="${t}">${t}</button>`).join('');tabs.onclick=ev=>{const b=ev.target.closest('button');if(b)show(b.dataset.t)};show(cur)}
