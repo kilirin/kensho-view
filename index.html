@@ -10,7 +10,7 @@ nav button{flex:1;min-height:48px;border:0;background:none;color:var(--ink);font
 .c{padding:12px 16px;border-bottom:1px solid var(--ln)}.s{color:var(--mut);font-size:13px}
 #cfg{padding:16px}#cfg input{width:100%;margin:6px 0;padding:10px;font-size:16px}button.b{padding:10px 16px;font-size:16px}
 </style></head><body>
-<header><h1>台帳</h1><button class="b" id="re">更新</button></header>
+<header><h1>台帳</h1><span><button class="b" id="re">更新</button> <button class="b" id="rs">設定</button></span></header>
 <div id="cfg" hidden><p>この端末で最初の1回だけ、SupabaseのURLと公開キー(sb_publishable)を入れてください。この端末にだけ保存されます。</p>
 <input id="u" placeholder="https://xxxx.supabase.co"><input id="k" placeholder="sb_publishable_..."><button class="b" id="sv">保存</button></div>
 <nav id="tabs"></nav><main id="list"></main>
@@ -20,12 +20,12 @@ const T={'今日送るもの':'status=eq.候補&order=deadline.asc.nullslast&lim
 '当選':'result=ilike.*当選*&order=applied_at.desc'};
 const U=localStorage.sbU,K=localStorage.sbK;let cur='今日送るもの';
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-sv.onclick=()=>{localStorage.sbU=u.value.trim().replace(/\/$/,'');localStorage.sbK=k.value.trim();location.reload()};
+sv.onclick=()=>{let v=u.value.trim(),m=v.match(/project\/([a-z0-9]+)/)||v.match(/^([a-z0-9]{20})$/);localStorage.sbU=m?`https://${m[1]}.supabase.co`:new URL(v.startsWith('http')?v:'https://'+v).origin;localStorage.sbK=k.value.trim();location.reload()};
 const show=async t=>{cur=t;[...tabs.children].forEach(b=>b.className=b.dataset.t==t?'on':'');list.textContent='読み込み中…';
  try{const r=await fetch(`${U}/rest/v1/campaigns?select=title,organizer,prize,deadline,url,type,result,applied_at&${T[t]}`,{headers:{apikey:K,Authorization:'Bearer '+K}});
- if(!r.ok)throw r.status;let d=await r.json();if(t=='結果待ち')d=d.filter(x=>!/当選|落選/.test(x.result||''));
+ if(!r.ok)throw r.status+(r.status==404?' URLが違うかも。右上の設定で入れ直してください':'');let d=await r.json();if(t=='結果待ち')d=d.filter(x=>!/当選|落選/.test(x.result||''));
  list.innerHTML=`<div class="c s">${d.length} 件</div>`+d.map(x=>`<div class="c"><b>${e(x.title)}</b><div class="s">${e(x.type)}・${e(x.organizer)}・締切 ${e(x.deadline||'不明')}</div><div>${e(x.prize)}</div>${x.result?`<div class="s">${e(x.result)}</div>`:''}${/^https?:/.test(x.url||'')?`<a href="${e(x.url)}" target="_blank" rel="noopener">応募ページを開く</a>`:''}</div>`).join('')}
  catch(err){list.innerHTML='<div class="c">読めませんでした('+e(err)+')</div>'}};
-re.onclick=()=>show(cur);
+re.onclick=()=>show(cur);rs.onclick=()=>{cfg.hidden=false};
 if(!U||!K)cfg.hidden=false;else{tabs.innerHTML=Object.keys(T).map(t=>`<button data-t="${t}">${t}</button>`).join('');tabs.onclick=ev=>{const b=ev.target.closest('button');if(b)show(b.dataset.t)};show(cur)}
 }</script></body></html>
