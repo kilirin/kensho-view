@@ -26,7 +26,7 @@ const fix=v=>{v=(v||'').trim();if(!v)return'';const m=v.match(/project\/([a-z0-9
 const U=fix(localStorage.sbU),K=(localStorage.sbK||'').trim();
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DONE=['応募済','応募途中'];
-const cat=x=>{const t=(x.type||'')+' '+(x.url||'');if(x.type=='公募')return'公募';return /insta/i.test(t)?'Instagram':/x\.com|twitter|^X/i.test(t)?'X':/line/i.test(t)?'LINE':'Web'};
+const cat=x=>{const t=(x.type||'')+' '+(x.url||'');if(x.type=='公募')return'公募';if(x.type=='デジタル')return'デジタル';return /insta/i.test(t)?'Instagram':/x\.com|twitter|^X/i.test(t)?'X':/line/i.test(t)?'LINE':'Web'};
 const nu=v=>(v||'').replace(/[?#].*/,'').replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'');
 let G=[],ACC=[],st={tab:'送るもの',cat:'全部',acc:'全部'};const PETA=['ぺたまる','みう'];const SIDE=g=>g.base.extra?.side||'こちら側';
 sv.onclick=()=>{localStorage.sbU=fix(u.value);localStorage.sbK=k.value.trim();location.reload()};
@@ -50,7 +50,7 @@ const TABS={'送るもの':g=>!dead(g)&&ACCS().some(a=>!sentBy(g,a)),'結果待�
 const draw=()=>{
  tabs.innerHTML=Object.keys(TABS).map(t=>`<button data-t="${t}" class="${st.tab==t?'on':''}">${t} ${G.filter(TABS[t]).length}</button>`).join('');
  tabs.onclick=ev=>{const b=ev.target.closest('button');if(b){st.tab=b.dataset.t;draw()}};
- ft.innerHTML='<b>種類</b>'+['全部','X','Instagram','LINE','Web','公募'].map(v=>`<button data-v="${v}" class="${st.cat==v?'on':''}">${v}</button>`).join('');
+ ft.innerHTML='<b>種類</b>'+['全部','X','Instagram','LINE','Web','公募','デジタル'].map(v=>`<button data-v="${v}" class="${st.cat==v?'on':''}">${v}</button>`).join('');
  ft.onclick=ev=>{const b=ev.target.closest('button');if(b){st.cat=b.dataset.v;draw()}};
  fa.innerHTML='<b>アカウント</b>'+['全部','こちら側','みーちゃん側',...ACC].map(v=>`<button data-v="${e(v)}" class="${st.acc==v?'on':''}">${e(v)}</button>`).join('');
  fa.onclick=ev=>{const b=ev.target.closest('button');if(b){st.acc=b.dataset.v;draw()}};
